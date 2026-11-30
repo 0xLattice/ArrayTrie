@@ -1,13 +1,13 @@
 import TrieDictionary
 
-private enum PrefixComparison {
+@usableFromInline enum PrefixComparison {
     case equal
     case firstIsPrefix
     case secondIsPrefix
     case divergent
 }
 
-private func compareArrayPrefixes(_ a: [String], _ b: [String]) -> PrefixComparison {
+@inlinable func compareArrayPrefixes(_ a: [String], _ b: [String]) -> PrefixComparison {
     let sliceA = ArraySlice(a)
     let sliceB = ArraySlice(b)
     let commonPrefix = sliceA.longestCommonPrefix(sliceB)
@@ -24,66 +24,66 @@ private func compareArrayPrefixes(_ a: [String], _ b: [String]) -> PrefixCompari
 }
 
 public struct ArrayTrie<Value> {
-    typealias Node = ArrayTrieNode<Value>
-    typealias ChildMap = TrieDictionary<ArrayTrieNode<Value>>
+    @usableFromInline typealias Node = ArrayTrieNode<Value>
+    @usableFromInline typealias ChildMap = TrieDictionary<ArrayTrieNode<Value>>
 
-    var rootValue: Value?
-    var children: ChildMap
+    @usableFromInline var rootValue: Value?
+    @usableFromInline var children: ChildMap
 
-    init(children: ChildMap) {
+    @inlinable init(children: ChildMap) {
         self.rootValue = nil
         self.children = children
     }
 
-    init(rootValue: Value?, children: ChildMap) {
+    @inlinable init(rootValue: Value?, children: ChildMap) {
         self.rootValue = rootValue
         self.children = children
     }
 
-    public init() {
+    @inlinable public init() {
         self.rootValue = nil
         self.children = [:]
     }
 
-    public var isEmpty: Bool {
+    @inlinable public var isEmpty: Bool {
         children.count == 0 && rootValue == nil
     }
 
-    public func childValues() -> [Value] {
+    @inlinable public func childValues() -> [Value] {
         children.values().filter { $0.prefix.isEmpty && $0.value != nil }.map { $0.value! }
     }
 
-    mutating func updateChildren(_ children: ChildMap) {
+    @inlinable mutating func updateChildren(_ children: ChildMap) {
         self.children = children
     }
 
-    mutating func updateChild(_ key: String, _ node: Node?) {
+    @inlinable mutating func updateChild(_ key: String, _ node: Node?) {
         children[key] = node
     }
 
-    func with(child: String, node: Node?) -> Self {
+    @inlinable func with(child: String, node: Node?) -> Self {
         var newChildren = children
         newChildren[child] = node
         return Self(rootValue: rootValue, children: newChildren)
     }
 
-    func with(rootValue: Value?) -> Self {
+    @inlinable func with(rootValue: Value?) -> Self {
         Self(rootValue: rootValue, children: children)
     }
 
-    public func traverse(_ path: [String]) -> Self? {
+    @inlinable public func traverse(_ path: [String]) -> Self? {
         guard let firstKey = path.first else { return self }
         guard let childNode = children[firstKey], let (subtrie, valueAtPath) = childNode.traverse(ArraySlice(path).dropFirst()) else { return nil }
         return Self(rootValue: valueAtPath, children: subtrie)
     }
 
-    public func get(_ path: [String]) -> Value? {
+    @inlinable public func get(_ path: [String]) -> Value? {
         guard let firstKey = path.first else { return rootValue }
         guard let root = children[firstKey] else { return nil }
         return root.get(ArraySlice(path.dropFirst()))
     }
 
-    public mutating func set(_ path: [String], value: Value) {
+    @inlinable public mutating func set(_ path: [String], value: Value) {
         guard let firstKey = path.first else {
             rootValue = value
             return
@@ -95,31 +95,31 @@ public struct ArrayTrie<Value> {
         updateChild(firstKey, children[firstKey]!.setting(keys: ArraySlice(path).dropFirst(), to: value))
     }
 
-    public func valuesAlongPath(_ path: String) -> [(Self, Value)] {
+    @inlinable public func valuesAlongPath(_ path: String) -> [(Self, Value)] {
         children.getValuesAlongPath(path)
             .filter { $0.prefix.isEmpty }
             .filter { $0.value != nil }
             .map { (Self(rootValue: nil, children: $0.children), $0.value!) }
     }
 
-    public func traverseChild(_ char: Character) -> Self? {
+    @inlinable public func traverseChild(_ char: Character) -> Self? {
         guard let newChildren = children.traverseChild(char) else { return nil }
         return Self(rootValue: rootValue, children: newChildren)
     }
 
-    public func childCharacters() -> [Character] {
+    @inlinable public func childCharacters() -> [Character] {
         children.getAllChildCharacters()
     }
 
-    public func childKeys() -> [String] {
+    @inlinable public func childKeys() -> [String] {
         children.keys()
     }
 
-    public func childPrefix(for char: Character) -> String? {
+    @inlinable public func childPrefix(for char: Character) -> String? {
         children.getChildPrefix(char)
     }
 
-    public func valuesExcludingPrefix(_ key: String) -> [Value] {
+    @inlinable public func valuesExcludingPrefix(_ key: String) -> [Value] {
         if key.isEmpty { return [] }
         let firstChar = key.first!
         var result = [Value]()
@@ -133,7 +133,7 @@ public struct ArrayTrie<Value> {
         return result
     }
 
-    private func collectValuesExcludingPrefix(_ key: ArraySlice<Character>, into values: inout [Value]) {
+    @inlinable func collectValuesExcludingPrefix(_ key: ArraySlice<Character>, into values: inout [Value]) {
         if key.isEmpty { return }
         if let value = rootValue {
             values.append(value)
@@ -148,18 +148,18 @@ public struct ArrayTrie<Value> {
         traversed.collectValuesExcludingPrefix(key.dropFirst(prefix.count), into: &values)
     }
 
-    public func deleting(path: [String]) -> Self {
+    @inlinable public func deleting(path: [String]) -> Self {
         guard let firstKey = path.first else { return with(rootValue: nil) }
         guard let childNode = children[firstKey] else { return self }
         return with(child: firstKey, node: childNode.deleting(ArraySlice(path).dropFirst()))
     }
 
-    public func traverse(path: String) -> Self? {
+    @inlinable public func traverse(path: String) -> Self? {
         let traversed = children.traverse(path)
         return traversed.isEmpty ? nil : Self(rootValue: get([path]), children: traversed)
     }
 
-    public func merging(with other: ArrayTrie<Value>, mergeRule: (Value, Value) -> Value) -> ArrayTrie<Value> {
+    @inlinable public func merging(with other: ArrayTrie<Value>, mergeRule: (Value, Value) -> Value) -> ArrayTrie<Value> {
         let mergedChildren = children.merge(other: other.children) { selfChild, otherChild in
             selfChild.merging(with: otherChild, mergeRule: mergeRule)
         }
@@ -174,19 +174,19 @@ public struct ArrayTrie<Value> {
         return ArrayTrie(rootValue: mergedRootValue, children: mergedChildren)
     }
 
-    public static func mergeAll(tries: [Self], mergeRule: (Value, Value) -> Value) -> ArrayTrie<Value> {
+    @inlinable public static func mergeAll(tries: [Self], mergeRule: (Value, Value) -> Value) -> ArrayTrie<Value> {
         tries.reduce(Self()) { partialResult, next in
             partialResult.merging(with: next, mergeRule: mergeRule)
         }
     }
 
-    public func allValues() -> [Value] {
+    @inlinable public func allValues() -> [Value] {
         var values = [Value]()
         collectAllValues(into: &values)
         return values
     }
 
-    private func collectAllValues(into values: inout [Value]) {
+    @inlinable func collectAllValues(into values: inout [Value]) {
         if let rootValue = rootValue {
             values.append(rootValue)
         }
@@ -196,54 +196,54 @@ public struct ArrayTrie<Value> {
     }
 }
 
-final class ArrayTrieNode<Value> {
-    typealias ChildMap = TrieDictionary<ArrayTrieNode<Value>>
+@usableFromInline internal final class ArrayTrieNode<Value> {
+    @usableFromInline typealias ChildMap = TrieDictionary<ArrayTrieNode<Value>>
 
-    var prefix: [String]
-    var value: Value?
-    var children: ChildMap
+    @usableFromInline var prefix: [String]
+    @usableFromInline var value: Value?
+    @usableFromInline var children: ChildMap
 
-    init(prefix: [String], value: Value?, children: ChildMap) {
+    @inlinable init(prefix: [String], value: Value?, children: ChildMap) {
         self.prefix = prefix
         self.value = value
         self.children = children
     }
 
-    func getChild(_ key: String) -> ArrayTrieNode<Value>? {
+    @inlinable func getChild(_ key: String) -> ArrayTrieNode<Value>? {
         children[key]
     }
 
-    func updatePrefix(_ prefix: [String]) {
+    @inlinable func updatePrefix(_ prefix: [String]) {
         self.prefix = prefix
     }
 
-    func updateValue(_ value: Value?) {
+    @inlinable func updateValue(_ value: Value?) {
         self.value = value
     }
 
-    func updateChildren(_ children: ChildMap) {
+    @inlinable func updateChildren(_ children: ChildMap) {
         self.children = children
     }
 
-    func updateChild(_ key: String, _ node: ArrayTrieNode<Value>?) {
+    @inlinable func updateChild(_ key: String, _ node: ArrayTrieNode<Value>?) {
         children[key] = node
     }
 
-    func with(prefix: [String]?, children: ChildMap?) -> ArrayTrieNode<Value> {
+    @inlinable func with(prefix: [String]?, children: ChildMap?) -> ArrayTrieNode<Value> {
         ArrayTrieNode(prefix: prefix ?? self.prefix, value: value, children: children ?? self.children)
     }
 
-    func with(value: Value?) -> ArrayTrieNode<Value> {
+    @inlinable func with(value: Value?) -> ArrayTrieNode<Value> {
         ArrayTrieNode(prefix: prefix, value: value, children: children)
     }
 
-    func with(child: String, node: ArrayTrieNode<Value>?) -> ArrayTrieNode<Value> {
+    @inlinable func with(child: String, node: ArrayTrieNode<Value>?) -> ArrayTrieNode<Value> {
         var newChildren = children
         newChildren[child] = node
         return with(prefix: nil, children: newChildren)
     }
 
-    func get(_ keys: ArraySlice<String>) -> Value? {
+    @inlinable func get(_ keys: ArraySlice<String>) -> Value? {
         if !keys.starts(with: prefix) { return nil }
         let suffix = keys.dropFirst(prefix.count)
         guard let firstValue = suffix.first else { return value }
@@ -254,14 +254,14 @@ final class ArrayTrieNode<Value> {
     /// A copy of this node with `value` set at `keys`. Nodes are shared by
     /// every copy of a trie, so an update copies the nodes on its path and
     /// leaves the ones it was given untouched.
-    func setting(keys: ArraySlice<String>, to value: Value) -> ArrayTrieNode<Value> {
+    @inlinable func setting(keys: ArraySlice<String>, to value: Value) -> ArrayTrieNode<Value> {
         let copy = ArrayTrieNode(prefix: prefix, value: self.value, children: children)
         copy.set(keys: keys, to: value)
         return copy
     }
 
     /// Sets `value` in place: only for a node no trie shares yet (`setting`).
-    private func set(keys: ArraySlice<String>, to value: Value) {
+    @inlinable func set(keys: ArraySlice<String>, to value: Value) {
         if keys.count >= prefix.count && keys.starts(with: prefix) {
             let suffix = keys.dropFirst(prefix.count)
 
@@ -305,7 +305,7 @@ final class ArrayTrieNode<Value> {
         updateChildren(newChildren)
     }
 
-    func traverse(_ path: ArraySlice<String>) -> (children: ChildMap, value: Value?)? {
+    @inlinable func traverse(_ path: ArraySlice<String>) -> (children: ChildMap, value: Value?)? {
         if prefix.starts(with: path) {
             let suffix = prefix.dropFirst(path.count)
             guard let firstSuffix = suffix.first else { return (children, value) }
@@ -322,7 +322,7 @@ final class ArrayTrieNode<Value> {
         return child.traverse(suffix.dropFirst())
     }
 
-    func merging(with other: ArrayTrieNode<Value>, mergeRule: (Value, Value) -> Value) -> ArrayTrieNode<Value> {
+    @inlinable func merging(with other: ArrayTrieNode<Value>, mergeRule: (Value, Value) -> Value) -> ArrayTrieNode<Value> {
         let comparison = compareArrayPrefixes(self.prefix, other.prefix)
 
         switch comparison {
@@ -397,14 +397,14 @@ final class ArrayTrieNode<Value> {
         }
     }
 
-    func deleting() -> ArrayTrieNode<Value>? {
+    @inlinable func deleting() -> ArrayTrieNode<Value>? {
         if children.isEmpty { return nil }
         if children.count > 1 { return with(value: nil as Value?) }
         let onlyChild = children.values().first!
         return Self(prefix: prefix + onlyChild.prefix, value: onlyChild.value, children: onlyChild.children)
     }
 
-    func deleting(_ path: ArraySlice<String>) -> ArrayTrieNode<Value>? {
+    @inlinable func deleting(_ path: ArraySlice<String>) -> ArrayTrieNode<Value>? {
         if !path.starts(with: prefix) { return self }
         let suffix = path.dropFirst(prefix.count)
         guard let firstValue = suffix.first else { return deleting() }
@@ -422,13 +422,13 @@ final class ArrayTrieNode<Value> {
         return with(child: firstValue, node: childResult)
     }
 
-    func allValues() -> [Value] {
+    @inlinable func allValues() -> [Value] {
         var values = [Value]()
         collectAllValues(into: &values)
         return values
     }
 
-    func collectAllValues(into values: inout [Value]) {
+    @inlinable func collectAllValues(into values: inout [Value]) {
         if let value = value {
             values.append(value)
         }
@@ -439,7 +439,7 @@ final class ArrayTrieNode<Value> {
 }
 
 extension ArraySlice where Element: Equatable {
-    public func longestCommonPrefix(_ other: Self) -> Array<Element> {
+    @inlinable public func longestCommonPrefix(_ other: Self) -> Array<Element> {
         zip(self, other).prefix { $0 == $1 }.map(\.0)
     }
 }
