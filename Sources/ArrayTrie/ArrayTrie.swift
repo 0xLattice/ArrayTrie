@@ -133,19 +133,24 @@ public struct ArrayTrie<Value> {
         return result
     }
 
+    /// Goes down `key` a step at a time, so a long key takes no more stack
+    /// than a short one.
     @inlinable func collectValuesExcludingPrefix(_ key: ArraySlice<Character>, into values: inout [Value]) {
-        if key.isEmpty { return }
-        if let value = rootValue {
-            values.append(value)
+        var trie = self
+        var key = key
+        while let firstChar = key.first {
+            if let value = trie.rootValue {
+                values.append(value)
+            }
+            let otherChars = trie.childCharacters().filter { $0 != firstChar }
+            for char in otherChars {
+                values.append(contentsOf: trie.traverseChild(char)!.allValues())
+            }
+            guard let prefix = trie.childPrefix(for: firstChar) else { return }
+            guard let traversed = trie.traverse(path: prefix) else { return }
+            key = key.dropFirst(prefix.count)
+            trie = traversed
         }
-        let firstChar = key.first!
-        let otherChars = childCharacters().filter { $0 != firstChar }
-        for char in otherChars {
-            values.append(contentsOf: traverseChild(char)!.allValues())
-        }
-        guard let prefix = childPrefix(for: firstChar) else { return }
-        guard let traversed = traverse(path: prefix) else { return }
-        traversed.collectValuesExcludingPrefix(key.dropFirst(prefix.count), into: &values)
     }
 
     @inlinable public func deleting(path: [String]) -> Self {
