@@ -14,7 +14,7 @@ let package = Package(
         .library(name: "ArrayTrie", targets: ["ArrayTrie"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/0xLattice/TrieDictionary.git", from: "0.0.10"),
+        .package(url: "https://github.com/0xLattice/TrieDictionary.git", from: "0.0.11"),
     ],
     targets: [
         .target(
